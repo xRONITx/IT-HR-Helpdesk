@@ -1,0 +1,1 @@
+"""PeopleDesk application package."""
