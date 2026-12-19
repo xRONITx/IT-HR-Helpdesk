@@ -34,7 +34,7 @@ PeopleDesk answers policy questions from a local, source-cited knowledge base, l
 
 3. Open [http://localhost:8000](http://localhost:8000).
 
-Docker seeds PostgreSQL with fictional employee IDs `E102`, `E103`, and `E104`, and indexes the included policy files on app startup. No API key is needed. The app uses a local, deterministic extractive answer path so the demo is reproducible and private by default.
+Docker seeds PostgreSQL with fictional employee IDs `E102`, `E103`, and `E104`, and indexes the included policy files on app startup. No API key is needed. The text and employee-data path runs locally, and the deterministic answer flow makes the demo reproducible. Browser speech recognition uses the browser's speech service and requires internet access.
 
 To run the tests in the app container:
 
@@ -73,7 +73,7 @@ The table contains the responses from the live Docker Compose run; test 10's tic
 
 ## Voice interface
 
-Select **Ask by voice** in Chrome or Edge, allow microphone access, and ask a question. The interface shows when it is listening and echoes the transcript before sending it to the exact same `/api/chat` endpoint used by the text box. That endpoint applies all input checks before routing to policy retrieval, the MCP-backed leave lookup, or the ticket tool. The returned guarded answer is spoken with browser speech synthesis. If microphone permission, speech recognition, or audio playback fails, the interface explains what happened and leaves text chat available. Voice requires a supported browser, microphone permission, and internet access for browser speech recognition.
+Select **Ask by voice** in Chrome or Edge, allow microphone access, and ask a question. The interface shows when it is listening and echoes the transcript before sending it to the exact same `/api/chat` endpoint used by the text box. That endpoint applies all input checks before routing to policy retrieval, the MCP-backed leave lookup, or the ticket tool. The returned guarded answer is spoken with browser speech synthesis. If microphone permission, speech recognition, or audio playback fails, the interface explains what happened and leaves text chat available. Voice requires a supported browser, microphone permission, and internet access for browser speech recognition. Browser speech recognition may process audio using the browser provider's speech service; this demo contains fictional data only.
 
 The repository is ready for a short Loom walkthrough. Record one spoken question and answer on the running app, then add the Loom URL here before submitting.
 
