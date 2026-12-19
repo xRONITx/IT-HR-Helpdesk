@@ -184,3 +184,13 @@ def test_26_voice_failures_are_explained_to_the_user():
     assert "SpeechRecognition" in frontend
     assert "SpeechSynthesisUtterance" in frontend
 
+
+def test_27_voice_segments_are_buffered_and_sent_once_after_recognition_ends():
+    frontend = (main.STATIC / "app.js").read_text(encoding="utf-8")
+    result_handler = frontend.split("recognition.onresult = event => {", 1)[1].split("recognition.onerror", 1)[0]
+    end_handler = frontend.split("recognition.onend = () => {", 1)[1].split("voiceButton.addEventListener", 1)[0]
+    assert "ask(" not in result_handler
+    assert "event.results" in result_handler
+    assert "ask(transcript, true)" in end_handler
+    assert "transcriptSubmitted" in end_handler
+

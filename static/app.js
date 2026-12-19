@@ -80,6 +80,7 @@ async function ask(text, speak = false) {
   addUser(question);
   input.value = '';
   sendButton.disabled = true;
+  voiceButton.disabled = true;
   document.querySelectorAll('[data-prompt]').forEach(button => { button.disabled = true; });
   const pending = document.createElement('div');
   pending.className = 'reply';
@@ -108,6 +109,7 @@ async function ask(text, speak = false) {
   } finally {
     requestInFlight = false;
     sendButton.disabled = false;
+    if (voiceButton.dataset.voiceUnavailable !== 'true') voiceButton.disabled = false;
     document.querySelectorAll('[data-prompt]').forEach(button => { button.disabled = false; });
     input.focus();
   }
@@ -131,6 +133,7 @@ document.querySelectorAll('[data-prompt]').forEach(button => {
 
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (!SpeechRecognition) {
+  voiceButton.dataset.voiceUnavailable = 'true';
   voiceButton.disabled = true;
   voiceButton.querySelector('em').textContent = 'Voice unavailable';
   voiceButton.title = 'Voice input requires Chrome or Edge';
@@ -138,26 +141,41 @@ if (!SpeechRecognition) {
 } else {
   const recognition = new SpeechRecognition();
   let recording = false;
+  let transcript = '';
+  let transcriptSubmitted = false;
+  let recognitionError = false;
   recognition.lang = navigator.language || 'en-US';
   recognition.interimResults = false;
+  recognition.continuous = false;
   recognition.maxAlternatives = 1;
 
   recognition.onstart = () => {
     recording = true;
+    transcript = '';
+    transcriptSubmitted = false;
+    recognitionError = false;
     voiceButton.classList.add('listening');
     voiceButton.querySelector('em').textContent = 'Listening… tap to stop';
     setVoiceStatus('Listening. Speak your question now.');
   };
 
   recognition.onresult = event => {
-    const transcript = event.results?.[0]?.[0]?.transcript?.trim();
-    if (!transcript) {
-      setVoiceStatus('No speech was detected. Try again.');
-      return;
-    }
-    input.value = transcript;
-    setVoiceStatus(`Heard: “${transcript}”`);
-    ask(transcript, true);
+    // A single spoken question can arrive in several result events. Collect only
+    // final segments here; onend sends the combined utterance once.
+    transcript = Array.from(event.results || [])
+      .filter(result => result.isFinal)
+      .map(result => result[0]?.transcript?.trim() || '')
+      .filter(Boolean)
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const preview = Array.from(event.results || [])
+      .map(result => result[0]?.transcript?.trim() || '')
+      .filter(Boolean)
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    setVoiceStatus(preview ? `Capturing: “${preview}”` : 'Listening for your complete question…');
   };
 
   recognition.onerror = event => {
@@ -168,6 +186,7 @@ if (!SpeechRecognition) {
       'audio-capture': 'No microphone was found. Connect a microphone and try again.',
       network: 'Speech recognition needs an internet connection. Check your connection and retry.',
     };
+    recognitionError = true;
     setVoiceStatus(messages[event.error] || 'Voice input failed. Check microphone access and try again.');
   };
 
@@ -175,6 +194,16 @@ if (!SpeechRecognition) {
     recording = false;
     voiceButton.classList.remove('listening');
     voiceButton.querySelector('em').textContent = 'Ask by voice';
+    if (recognitionError) return;
+    if (!transcript) {
+      setVoiceStatus('No complete question was captured. Try again.');
+      return;
+    }
+    if (transcriptSubmitted) return;
+    transcriptSubmitted = true;
+    input.value = transcript;
+    setVoiceStatus(`Heard: “${transcript}”`);
+    ask(transcript, true);
   };
 
   voiceButton.addEventListener('click', () => {
