@@ -67,8 +67,9 @@ class PolicyStore:
         stop = {"what", "should", "does", "have", "how", "many", "much", "could", "would", "there", "their", "they", "with", "from", "that", "this", "your", "you", "the", "and", "for", "are", "can", "will", "about", "please", "into", "when", "where", "give", "provide", "think", "left", "remaining"}
         def terms(value):
             words = set()
-            for word in re.findall(r"[a-z0-9]+", value.lower()):
-                if len(word) < 3 or word in stop:
+            normalized = re.sub(r"\bwi[\s-]?fi\b", "wifi", value.lower())
+            for word in re.findall(r"[a-z0-9]+", normalized):
+                if len(word) < 3 or word in stop | {"not", "is", "are", "was", "were", "my", "your", "our", "their", "i", "we", "it", "a", "an", "to", "of", "on", "in", "by", "or", "if", "then", "do", "did", "does", "get", "need", "please", "just", "any", "me", "own"}:
                     continue
                 for suffix in ("ing", "ed", "es", "s"):
                     if len(word) > len(suffix) + 3 and word.endswith(suffix):
@@ -81,11 +82,20 @@ class PolicyStore:
                     word = "compromise"
                 elif word == "installation":
                     word = "install"
+                elif word == "connection":
+                    word = "connect"
+                elif word in {"check", "checked", "checking"}:
+                    word = "view"
                 words.add(word)
             return words
         query_terms = terms(query)
         for doc, meta, distance in zip(result["documents"][0], result["metadatas"][0], result["distances"][0]):
             overlap = len(query_terms & terms(meta["section"] + " " + doc))
             matches.append({"text": doc, "source": meta["source"], "section": meta["section"], "distance": distance, "overlap": overlap})
+        # Permit a single distinctive match (e.g. "printer") when that word appears in
+        # just one policy section. Ambiguous words such as "leave" still need context.
+        frequencies = {term: sum(term in terms(meta["section"] + " " + doc) for doc, meta in zip(result["documents"][0], result["metadatas"][0])) for term in query_terms}
+        for match in matches:
+            match["unique_match"] = any(term in terms(match["section"] + " " + match["text"]) and frequencies.get(term) == 1 for term in query_terms)
         matches.sort(key=lambda item: (item["overlap"], -item["distance"]), reverse=True)
         return matches[:limit]

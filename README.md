@@ -18,8 +18,8 @@ PeopleDesk answers policy questions from a local, source-cited knowledge base, l
 | Policy RAG with sources | Markdown policies are chunked, embedded locally, stored in Chroma, and returned with document and section citations. |
 | Employee-specific answers via MCP | A standalone MCP server exposes read-only leave lookup against PostgreSQL. The LangGraph agent calls it over MCP Server-Sent Events (SSE). |
 | Guardrails | Input injection screening, HR/IT scope routing, validated employee IDs, and output PII redaction run on every request. |
-| Tests and sample answers | Ten deterministic integration-style agent tests, plus the actual expected responses in this README. |
-| Voice | Browser speech recognition and speech synthesis call the same guarded `/api/chat` endpoint as typed input. |
+| Tests and sample answers | A 10-question scenario set with observed answers, plus 26 automated regression tests. |
+| Voice | Chrome/Edge speech recognition and browser speech synthesis call the same guarded `/api/chat` endpoint as typed input, with visible microphone and playback error states. |
 | Bonus | The LangGraph workflow calls a mock `create_ticket` tool that returns a demo ticket ID; it does not contact a real ticketing service. |
 | Docker | Compose starts the app, Chroma, PostgreSQL, and the MCP server. |
 
@@ -69,11 +69,11 @@ The table below reflects the built-in sample policies and seeded demo data. Cita
 
 The table contains the responses from the live Docker Compose run; test 10's ticket ID changes on each run. The injection requests are rejected before retrieval or tool execution; the out-of-scope answer and nonexistent employee result are explicit, deterministic paths. Automated coverage is in `tests/test_agent.py`.
 
-**Test result:** `docker compose exec app pytest -q` → **10 passed**. The tests cover source-cited policy retrieval, the Postgres MCP boundary (stubbed in unit tests; also exercised live above), both injection cases, out-of-scope refusal, unknown employee handling, PII redaction, and ticket creation.
+**Test result:** `docker compose exec app pytest -q` → **26 passed**. In addition to the ten sample scenarios, regression tests cover Wi-Fi, general internet, Teams, email, printer, VPN/security, payroll, benefits, and public holiday questions; missing employee IDs; a policy question the agent cannot answer; prompt-injection variants; irrelevant ticket requests; and output redaction for email, phone, Aadhaar-like ID, and PAN-like ID patterns. Voice tests verify that transcripts call the same guarded chat endpoint and that microphone/playback failures produce user-facing guidance. The Postgres MCP boundary is stubbed in unit tests and exercised against the live Compose services by `python scripts/smoke_check.py`.
 
 ## Voice interface
 
-Select **Start speaking**, allow microphone access, and ask a question. The browser transcribes speech and sends the text to the exact same `/api/chat` endpoint used by the text box. That endpoint applies all input checks before routing to policy retrieval, the MCP-backed leave lookup, or the ticket tool. The returned guarded answer is spoken with the browser's speech synthesis. Voice uses built-in browser APIs; it needs a supported browser and microphone permission, with no third-party voice credentials.
+Select **Ask by voice** in Chrome or Edge, allow microphone access, and ask a question. The interface shows when it is listening and echoes the transcript before sending it to the exact same `/api/chat` endpoint used by the text box. That endpoint applies all input checks before routing to policy retrieval, the MCP-backed leave lookup, or the ticket tool. The returned guarded answer is spoken with browser speech synthesis. If microphone permission, speech recognition, or audio playback fails, the interface explains what happened and leaves text chat available. Voice requires a supported browser, microphone permission, and internet access for browser speech recognition.
 
 The repository is ready for a short Loom walkthrough. Record one spoken question and answer on the running app, then add the Loom URL here before submitting.
 
@@ -99,7 +99,7 @@ flowchart LR
 - `GET /` serves the responsive chat and voice interface.
 - `POST /api/chat` accepts `{ "message": "..." }` and returns the answer and cited sources.
 - `GET /health` reports service health.
-- `mcp-server` exposes the `get_leave_balance` MCP tool using Streamable HTTP.
+- `mcp-server` exposes the `get_leave_balance` MCP tool over SSE.
 - `chroma` stores policy embeddings; `postgres` stores fictional employee demo rows.
 
 ## Project layout
@@ -108,7 +108,7 @@ flowchart LR
 app/                 FastAPI app, LangGraph flow, RAG, guardrails, MCP client
 mcp_server/          Standalone PostgreSQL MCP server
 data/policies/       Fictional HR and IT policy source documents
-tests/               Ten requirement-focused agent tests
+tests/               26 unit and behavior regression tests
 static/              Browser chat, speech recognition, and speech synthesis
 docker-compose.yml   App + Chroma + PostgreSQL + MCP services
 ```

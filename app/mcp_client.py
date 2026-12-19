@@ -1,4 +1,4 @@
-"""Call the dedicated Postgres MCP server using Streamable HTTP."""
+"""Call the dedicated PostgreSQL MCP server over Server-Sent Events (SSE)."""
 import os
 
 from mcp import ClientSession
